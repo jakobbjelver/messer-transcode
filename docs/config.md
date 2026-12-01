@@ -138,6 +138,11 @@ An ordered list; **the first match wins**. Conditions in one rule are ANDed.
 Condition keys: `height_lt`, `height_gte`, `bitrate_kbps_lt`, `bitrate_kbps_gte`, `codec`,
 `default`. `do` is one of `skip`, `remux`, `encode`, `quarantine`.
 
+`height_lt` and `height_gte` are judged on the **nominal** height class, the same number the ladder
+prices: a 1280×544 widescreen film is a 720p master whose frame is short because the picture is
+letterboxed, and a rule written against raw pixel height would price it as SD. A file whose probe
+carries no dimensions satisfies no height condition and falls to the default rule.
+
 The last rule must be `{ "when": { "default": true } }`. That is a validation requirement, and it
 is what makes "what would you do with this file?" always answerable.
 
@@ -188,13 +193,18 @@ Every decision carries a stable code, which is what the UI, the API and any agen
 | `R_H264_LOW_BITRATE` | encode | H.264 below the threshold but still worth converting |
 | `R_ALREADY_LEAN` | skip | Below the ladder target; encoding would grow it |
 | `R_LOW_SAVING` | skip | Projected saving is under the floor |
+| `R_LOW_RES` | skip | Below 720p: no affordable rung reaches the quality floor |
 | `R_NO_TARGET` | skip | No ladder row for this codec and height |
 | `R_NO_RULE` | skip | Nothing matched (the default rule) |
 
 The ladder has rungs at 4K, 1080p, 720p and below, so a 720p H.264 file is re-encoded at 2,700 kbps
-rather than left alone: the height is already accounted for by the rung it picks. HEVC below 1080p
-has no encode rule and falls to the default skip, because a low-bitrate HEVC file is already the
-thing an encode would try to produce.
+rather than left alone: the height is already accounted for by the rung it picks. The bottom rung
+(960 kbps) is priced but never requested: this library's SD masters scored VMAF 68–80 against a 91.9
+floor at it (measured 2026-12-01 on four windows from two shows), so the encode rules carry
+`height_gte: 700` and a `R_LOW_RES` skip catches what is left below it. A low-res file with lossless
+or DTS audio still gets its remux, because the audio rules sit above that skip. HEVC below 1080p has
+no encode rule and falls to the default skip, because a low-bitrate HEVC file is already the thing an
+encode would try to produce.
 
 A remux rewrites the file with the same video stream: it is only worth its I/O when the audio or
 subtitle policy actually changes something. The measured case for the old blanket rules: 1,929

@@ -57,9 +57,14 @@ func claimOne(t *testing.T, s *Store, path string) int64 {
 // the same encoder and the same rung produce the same file. Retrying it cost
 // three to four full encodes per file before the row parked — City Lights on
 // 2026-11-15 failed the same 0.324 ratio four times — so it parks at once.
+//
+// The decode is in this class for the same reason: it measures the file the
+// encoder just wrote from the same source. On 2026-12-01 a film whose source
+// audio did not decode burned three full encodes (34 minutes of a five-hour
+// window) and produced the identical failure each time.
 func TestStructuralVerifyFailureParksAtOnce(t *testing.T) {
 	ctx := context.Background()
-	for _, code := range []string{"E_VERIFY_SIZE_RATIO", "E_VERIFY_DURATION"} {
+	for _, code := range []string{"E_VERIFY_SIZE_RATIO", "E_VERIFY_DURATION", "E_VERIFY_DECODE"} {
 		s := tempStore(t)
 		id := claimOne(t, s, "/media/Structural/Film (2020) [1080p].mkv")
 

@@ -58,14 +58,18 @@ func TestTrue720pGetsThe720Rung(t *testing.T) {
 	}
 }
 
-func TestSDGetsTheBottomRung(t *testing.T) {
+// The bottom rung still exists — validation requires every codec to cover
+// 1080p and below — but no rule asks for it any more: SD masters miss the
+// quality floor at 960 kbps on this library (see lowres_test.go), so the only
+// thing that prices SD is a direct ladder lookup like this one.
+func TestSDGetsTheBottomRungFromTheLadder(t *testing.T) {
 	cfg := exampleConfig(t)
-	f := media.Facts{
-		Width: 576, Height: 432, Codec: "h264", BitrateKbps: 2000,
-		AudioTracks: 1, AudioCodecs: []string{"aac"},
+	kbps, ok := TargetKbps(cfg, "h264", 432)
+	if !ok || kbps != 960 {
+		t.Fatalf("TargetKbps(h264, 432) = %d, %v; want 960, true", kbps, ok)
 	}
-	if v := Decide(cfg, f); v.TargetKbps != 960 {
-		t.Fatalf("target = %d kbps, want 960 for 576×432", v.TargetKbps)
+	if v := Decide(cfg, media.Facts{Width: 576, Height: 432, Codec: "h264", BitrateKbps: 2000}); v.Code != "R_LOW_RES" {
+		t.Fatalf("Decide(576×432) = %s/%s, want the low-res skip", v.Decision, v.Code)
 	}
 }
 

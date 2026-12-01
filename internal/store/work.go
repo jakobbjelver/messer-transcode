@@ -130,12 +130,15 @@ WHERE id=?`,
 }
 
 // parksImmediately reports whether a failure is structural rather than
-// transient. These are the two checks that measure the output against the
-// source: a bad size ratio or a wrong duration is a property of the encode, not
-// of the moment it ran.
+// transient. These are the checks that measure the output against the source: a
+// bad size ratio, a wrong duration or a decode that does not play are properties
+// of the encode, not of the moment it ran. The same source, the same encoder and
+// the same rung produce the same file, so a retry only costs another full encode
+// — three attempts on 2026-12-01 burnt 34 minutes of a five-hour window on one
+// film whose picture encoded fine.
 func parksImmediately(code string) bool {
 	switch code {
-	case "E_VERIFY_SIZE_RATIO", "E_VERIFY_DURATION":
+	case "E_VERIFY_SIZE_RATIO", "E_VERIFY_DURATION", "E_VERIFY_DECODE":
 		return true
 	}
 	return false

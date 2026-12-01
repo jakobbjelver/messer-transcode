@@ -9,6 +9,8 @@ import (
 	"math/rand"
 	"os"
 	"os/exec"
+	"regexp"
+	"sort"
 	"strings"
 	"sync"
 
@@ -155,12 +157,17 @@ func Verify(ctx context.Context, src media.Probe, out string, rules VerifyRules)
 	// 3. Sampled decode: head, tail and two random windows. A full decode of a
 	// two-hour film would cost more than the encode did, and every real failure
 	// mode (truncation, a broken final GOP, a bad seek index) shows up in one of
-	// these four places.
-	decodeErr := verifyDecode(ctx, out, got.DurationS, rules.SampleSeconds)
+	// these four places. A fault the source has too is inherited, not fatal: the
+	// encode copies every stream but the picture.
+	decodeInherited, decodeErr := verifyDecode(ctx, out, rules.SrcPath, got.DurationS, rules.SampleSeconds)
+	decodeDetail := errorText(decodeErr)
+	if decodeErr == nil && len(decodeInherited) > 0 {
+		decodeDetail = strings.Join(decodeInherited, "; ")
+	}
 	v.Checks = append(v.Checks, Check{
 		Name: "decode", OK: decodeErr == nil,
 		Code:   "E_VERIFY_DECODE",
-		Detail: errorText(decodeErr),
+		Detail: decodeDetail,
 	})
 
 	// 4. Quality, when there is a measured expectation to hold it to.
@@ -286,16 +293,88 @@ func decodeVerdict(runErr error, stderr string) error {
 	return nil
 }
 
-// verifyDecode decodes a few short windows to /dev/null.
-func verifyDecode(ctx context.Context, path string, duration float64, window int) error {
+// decodeArgs is the ffmpeg command line for one sampled decode window. It maps
+// the picture, because the picture is what the encode wrote.
+//
+// Mapping is not sufficient on its own — ffmpeg decodes a little of every stream
+// while it reads the file's stream info, so a corrupt audio track still prints
+// here — but it keeps the decoded windows to the stream under test. The leftover
+// probe faults are handled by comparing them with the source, in verifyDecode.
+func decodeArgs(path string, start float64, window int) []string {
+	return []string{
+		"-hide_banner", "-nostdin", "-loglevel", "error",
+		"-ss", fmt.Sprintf("%.3f", start),
+		"-t", fmt.Sprintf("%d", window),
+		"-i", path,
+		"-map", "0:v:0",
+		"-f", "null", "-",
+	}
+}
+
+// decoderAddr is the object address ffmpeg prints inside a stderr prefix
+// ("[eac3 @ 0x875058a80]"). It differs on every run, so it has to go before two
+// decodes can be compared.
+var decoderAddr = regexp.MustCompile(` @ 0x[0-9a-f]+`)
+
+// decodeFaults is the set of distinct fault lines one decode reported, with the
+// per-run addresses removed and the known muxer noise dropped.
+func decodeFaults(stderr string) map[string]bool {
+	faults := map[string]bool{}
+	for _, line := range strings.Split(stderr, "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" || strings.Contains(line, muxerDTSNoise) {
+			continue
+		}
+		faults[decoderAddr.ReplaceAllString(line, "")] = true
+	}
+	return faults
+}
+
+// inheritedOnly reports whether every fault the output has, the source has too.
+func inheritedOnly(out, src map[string]bool) bool {
+	if len(out) == 0 {
+		return false // an exit-code failure with no text cannot be matched
+	}
+	for line := range out {
+		if !src[line] {
+			return false
+		}
+	}
+	return true
+}
+
+// decodeWindow decodes one window of the picture and reports the faults it saw.
+func decodeWindow(ctx context.Context, path string, start float64, window int) (map[string]bool, error) {
+	cmd := exec.CommandContext(ctx, "ffmpeg", decodeArgs(path, start, window)...)
+	var stderr strings.Builder
+	cmd.Stderr = &stderr
+	err := cmd.Run()
+	faults := decodeFaults(stderr.String())
+	if v := decodeVerdict(err, stderr.String()); v != nil {
+		return faults, v
+	}
+	return faults, nil
+}
+
+// verifyDecode decodes a few short windows of the picture to /dev/null.
+//
+// A window that fails is measured again against the source at the same offset.
+// Audio is copied by the encode, so a corrupt source track cannot be repaired by
+// it — and because ffmpeg decodes a little of every stream while it reads the
+// stream info, that track reports itself here whatever -map says. On 2026-12-01
+// a film with a corrupt EAC3 track failed this check on three consecutive full
+// encodes while the picture each one produced was fine. A fault the source has
+// at the same window is therefore inherited: reported back as a note, not
+// condemnatory. A fault only the output has is the picture's, and fails.
+func verifyDecode(ctx context.Context, out, src string, duration float64, window int) (inherited []string, err error) {
 	if duration <= 0 {
-		return fmt.Errorf("unknown duration")
+		return nil, fmt.Errorf("unknown duration")
 	}
 	w := float64(window)
 	starts := []float64{0}
 	if duration > w*2 {
 		starts = append(starts, duration-w)
-		r := rand.New(rand.NewSource(int64(len(path))))
+		r := rand.New(rand.NewSource(int64(len(out))))
 		for i := 0; i < 2; i++ {
 			max := duration - w
 			if max <= 0 {
@@ -306,21 +385,27 @@ func verifyDecode(ctx context.Context, path string, duration float64, window int
 	}
 
 	for _, start := range starts {
-		args := []string{
-			"-hide_banner", "-nostdin", "-loglevel", "error",
-			"-ss", fmt.Sprintf("%.3f", start),
-			"-t", fmt.Sprintf("%.0f", w),
-			"-i", path,
-			"-f", "null", "-",
+		outFaults, outErr := decodeWindow(ctx, out, start, window)
+		if outErr == nil {
+			continue
 		}
-		cmd := exec.CommandContext(ctx, "ffmpeg", args...)
-		var stderr strings.Builder
-		cmd.Stderr = &stderr
-		if v := decodeVerdict(cmd.Run(), stderr.String()); v != nil {
-			return fmt.Errorf("window at %.0fs: %w", start, v)
+		if src != "" && src != out {
+			srcFaults, srcErr := decodeWindow(ctx, src, start, window)
+			if srcErr != nil && inheritedOnly(outFaults, srcFaults) {
+				lines := make([]string, 0, len(outFaults))
+				for line := range outFaults {
+					lines = append(lines, line)
+				}
+				sort.Strings(lines)
+				inherited = append(inherited,
+					fmt.Sprintf("window at %.0fs: %s (the source reports the same; not introduced by this encode)",
+						start, strings.Join(lines, " | ")))
+				continue
+			}
 		}
+		return inherited, fmt.Errorf("window at %.0fs: %w", start, outErr)
 	}
-	return nil
+	return inherited, nil
 }
 
 // DecodeFully is the opt-in exhaustive check, used by the sweep job.
