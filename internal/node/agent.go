@@ -479,6 +479,11 @@ func (a *Agent) Run(ctx context.Context) error {
 	wait := a.Idle
 	refusals := 0
 	done := 0
+	// The label is load-bearing: `break` inside a case below would leave the
+	// switch rather than the loop, and the loop's tail would then hand a
+	// zero-valued job to runOne — an "error: claimed a job with no id" on every
+	// restart, which is exactly the noise that hides a real one.
+loop:
 	for ctx.Err() == nil && (a.MaxJobs == 0 || done < a.MaxJobs) {
 		if a.DiskGuard != nil {
 			if err := a.DiskGuard(); err != nil {
@@ -519,19 +524,19 @@ func (a *Agent) Run(ctx context.Context) error {
 				return nil
 			}
 			if !sleep(ctx, wait) {
-				break
+				break loop
 			}
 			wait = nextBackoff(wait, a.MaxIdle)
 			continue
 		case err != nil:
 			if ctx.Err() != nil {
-				break
+				break loop
 			}
 			// The server is down or unreachable. That is not a reason to die:
 			// it comes back, and so do we.
 			a.log(transcode.Event{Stage: "error", Code: "E_NODE_SERVER", Message: err.Error()})
 			if !sleep(ctx, wait) {
-				break
+				break loop
 			}
 			wait = nextBackoff(wait, a.MaxIdle)
 			continue

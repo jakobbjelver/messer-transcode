@@ -13,6 +13,7 @@ import (
 
 	"github.com/jakobbjelver/messer-transcode/internal/config"
 	"github.com/jakobbjelver/messer-transcode/internal/store"
+	"github.com/jakobbjelver/messer-transcode/internal/transcode"
 )
 
 // fakeServer answers the node protocol and records what it was told.
@@ -396,4 +397,47 @@ func TestAFailedJobStillReportsItsTimings(t *testing.T) {
 		return
 	}
 	t.Errorf("no METRICS event after a failed job; events = %d", f.events)
+}
+
+// Shutdown while idle must not invent a job.
+//
+// The loop's cases break out of the switch, not the loop, so ending the context
+// inside one used to fall through to the tail and hand a zero-valued job to
+// runOne — one "error: claimed a job with no id" on every restart, which is the
+// kind of permanent noise that hides a real error in the same log.
+func TestShutdownWhileIdleDoesNotInventAJob(t *testing.T) {
+	f := newFakeServer(t, nil) // every claim is a 204
+	a, _ := agentFor(t, f, "")
+
+	var mu sync.Mutex
+	var codes []string
+	a.log = func(e transcode.Event) {
+		mu.Lock()
+		defer mu.Unlock()
+		if e.Code != "" {
+			codes = append(codes, e.Code)
+		}
+	}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() { done <- a.Run(ctx) }()
+	time.Sleep(80 * time.Millisecond) // a few idle rounds
+	cancel()
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatalf("run: %v", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("Run did not return after the context ended")
+	}
+
+	mu.Lock()
+	defer mu.Unlock()
+	for _, code := range codes {
+		if code == "E_NODE_EMPTY_JOB" {
+			t.Fatalf("shutdown logged %v: a zero-valued job reached runOne", codes)
+		}
+	}
 }
