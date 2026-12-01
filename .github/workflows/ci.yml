@@ -15,7 +15,7 @@ concurrency:
 jobs:
   web:
     # Self-hosted: not billed, and immune to the monthly hosted-job cutoff.
-    runs-on: [self-hosted, ci-light]
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -43,7 +43,7 @@ jobs:
         run: node .messer-ui/scripts/check.mjs --app . --static
   test:
     # Self-hosted: not billed, and immune to the monthly hosted-job cutoff.
-    runs-on: [self-hosted, ci-light]
+    runs-on: ubuntu-latest
     needs: web
     steps:
       - uses: actions/checkout@v4
@@ -66,7 +66,7 @@ jobs:
 
   lint:
     # Self-hosted: not billed, and immune to the monthly hosted-job cutoff.
-    runs-on: [self-hosted, ci-light]
+    runs-on: ubuntu-latest
     needs: web
     steps:
       - uses: actions/checkout@v4
