@@ -32,7 +32,13 @@ func TestVerifyDecodeOnRealFile(t *testing.T) {
 	if probe.DurationS <= 0 {
 		t.Fatalf("no duration from %s", path)
 	}
-	if err := verifyDecode(ctx, path, probe.DurationS, 60); err != nil {
+	if err := verifyDecodeStrict(ctx, path, probe.DurationS, 60); err != nil {
 		t.Fatalf("verifyDecode(%s) = %v, want it to decode cleanly", path, err)
 	}
+}
+
+// verifyDecodeStrict is the no-source form: every fault fails.
+func verifyDecodeStrict(ctx context.Context, path string, duration float64, window int) error {
+	_, err := verifyDecode(ctx, path, "", duration, window)
+	return err
 }
