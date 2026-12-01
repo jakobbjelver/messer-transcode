@@ -78,9 +78,12 @@ func TestDecide(t *testing.T) {
 			want:  "skip", code: "R_ALREADY_LEAN",
 		},
 		{
-			name:  "480p H.264 uses the bottom rung",
+			// The 480p rung cannot reach the quality floor on this library's SD
+			// masters (measured 2026-12-01, see lowres_test.go): the class is
+			// skipped rather than sampled and parked every night.
+			name:  "480p H.264 is skipped instead of sampled at the bottom rung",
 			facts: media.Facts{Height: 480, Codec: "h264", BitrateKbps: 3400, AudioTracks: 1, AudioCodecs: []string{"aac"}},
-			want:  "encode", code: "R_H264_LOW_BITRATE", target: 960,
+			want:  "skip", code: "R_LOW_RES",
 		},
 		{
 			name:  "4K picks the 4K rung, not the 1080p one",

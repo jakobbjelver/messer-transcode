@@ -49,8 +49,13 @@ func DecideFile(path string, cfg *config.Config, f media.Facts) Verdict {
 // Decide evaluates the ordered rule list. The last rule is required by config
 // validation to be the default rule, so the result is always defined.
 func Decide(cfg *config.Config, f media.Facts) Verdict {
+	// The rules are judged against the height class the ladder prices, not the
+	// frame's pixel height: a 1280×544 widescreen film is a 720p master whose
+	// height is short because the picture is letterboxed, and reading that as
+	// SD is the same mistake NominalHeight exists to prevent.
+	nominal := NominalHeight(f.Width, f.Height)
 	for _, rule := range cfg.Rules {
-		if !matches(rule.When, f) {
+		if !matches(rule.When, f, nominal) {
 			continue
 		}
 		v := Verdict{Decision: rule.Do, Code: rule.Code}
@@ -105,17 +110,22 @@ func Decide(cfg *config.Config, f media.Facts) Verdict {
 	return Verdict{Decision: "skip", Code: "R_NO_RULE", Reason: "no rule matched"}
 }
 
-func matches(c config.Condition, f media.Facts) bool {
+// matches reports whether one rule's condition holds for a file. Height is the
+// nominal class (NominalHeight), so "below 720p" means below the 720p rung and
+// not "a frame shorter than 700 lines". A file whose probe carries no dimensions
+// never satisfies a height condition: it falls to the default skip instead of
+// being classified by a number nobody measured.
+func matches(c config.Condition, f media.Facts, nominal int) bool {
 	if c.Default {
 		return true
 	}
 	if c.Codec != "" && c.Codec != f.Codec {
 		return false
 	}
-	if c.HeightLT != nil && f.Height >= *c.HeightLT {
+	if c.HeightLT != nil && (nominal <= 0 || nominal >= *c.HeightLT) {
 		return false
 	}
-	if c.HeightGTE != nil && f.Height < *c.HeightGTE {
+	if c.HeightGTE != nil && (nominal <= 0 || nominal < *c.HeightGTE) {
 		return false
 	}
 	if c.BitrateLT != nil && f.BitrateKbps >= *c.BitrateLT {

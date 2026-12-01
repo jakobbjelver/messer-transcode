@@ -19,12 +19,15 @@ import (
 func TestRungIsJudgedAgainstTheVideoShare(t *testing.T) {
 	cfg := exampleConfig(t)
 
+	// The measured case was a 512×384 episode; SD is skipped outright now (see
+	// lowres_test.go), so the guard is exercised at 1080p with the same shape:
+	// 6,300 kbps total is above the 6,000 rung, but 700 kbps of it is audio.
 	got := Decide(cfg, media.Facts{
-		Width: 512, Height: 384, Codec: "h264",
-		BitrateKbps: 1068, AudioKbps: 128, AudioTracks: 1, AudioCodecs: []string{"eac3"},
+		Width: 1920, Height: 1080, Codec: "h264",
+		BitrateKbps: 6300, AudioKbps: 700, AudioTracks: 1, AudioCodecs: []string{"eac3"},
 	})
 	if got.Decision != "skip" || got.Code != "R_ALREADY_LEAN" {
-		t.Fatalf("decision = %s/%s, want skip/R_ALREADY_LEAN: 940 kbps of video under a 960 rung",
+		t.Fatalf("decision = %s/%s, want skip/R_ALREADY_LEAN: 5,600 kbps of video under a 6,000 rung",
 			got.Decision, got.Code)
 	}
 }
