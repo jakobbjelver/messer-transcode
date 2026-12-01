@@ -241,6 +241,8 @@ func reason(do, code string, f media.Facts) string {
 	switch code {
 	case "R_LOW_RES":
 		return fmt.Sprintf("%dpx: below 1080p, not worth re-encoding", f.Height)
+	case "R_SD_UNSERVED":
+		return fmt.Sprintf("%dpx: no affordable rung reaches the quality floor", f.Height)
 	case "R_HEVC_EFFICIENT":
 		return fmt.Sprintf("HEVC at %d kbps: already efficient", f.BitrateKbps)
 	case "R_HEVC_OVERBITRATE":

@@ -83,7 +83,7 @@ func TestDecide(t *testing.T) {
 			// skipped rather than sampled and parked every night.
 			name:  "480p H.264 is skipped instead of sampled at the bottom rung",
 			facts: media.Facts{Height: 480, Codec: "h264", BitrateKbps: 3400, AudioTracks: 1, AudioCodecs: []string{"aac"}},
-			want:  "skip", code: "R_LOW_RES",
+			want:  "skip", code: "R_SD_UNSERVED",
 		},
 		{
 			name:  "4K picks the 4K rung, not the 1080p one",

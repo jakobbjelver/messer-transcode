@@ -57,7 +57,7 @@
     { "when": { "codec": "h264", "height_gte": 700 }, "do": "encode", "code": "R_H264_LOW_BITRATE" },
     { "when": { "audio_codec_in": ["truehd", "flac", "pcm_bluray", "dts"] }, "do": "remux", "code": "R_AUDIO_NEEDS_EAC3" },
     { "when": { "audio_tracks_gt": 3 }, "do": "remux", "code": "R_TOO_MANY_TRACKS" },
-    { "when": { "height_lt": 700 }, "do": "skip", "code": "R_LOW_RES" },
+    { "when": { "height_lt": 700 }, "do": "skip", "code": "R_SD_UNSERVED" },
     { "when": { "default": true }, "do": "skip", "code": "R_NO_RULE" }
   ],
   "safety": {

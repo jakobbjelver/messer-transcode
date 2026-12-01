@@ -25,12 +25,12 @@ func TestLowResIsSkippedNotSampled(t *testing.T) {
 		{
 			name:  "480p H.264 is skipped, not sampled at the bottom rung",
 			facts: media.Facts{Width: 854, Height: 480, Codec: "h264", BitrateKbps: 3400},
-			want:  "skip", code: "R_LOW_RES",
+			want:  "skip", code: "R_SD_UNSERVED",
 		},
 		{
 			name:  "a letterboxed 480p frame is still 480p",
 			facts: media.Facts{Width: 854, Height: 360, Codec: "h264", BitrateKbps: 3400},
-			want:  "skip", code: "R_LOW_RES",
+			want:  "skip", code: "R_SD_UNSERVED",
 		},
 		{
 			// Revolutionary Road, 2026-12-01: 1.85 GB reclaimed at VMAF 94.13.

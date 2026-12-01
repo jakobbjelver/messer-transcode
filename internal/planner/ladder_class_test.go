@@ -68,7 +68,7 @@ func TestSDGetsTheBottomRungFromTheLadder(t *testing.T) {
 	if !ok || kbps != 960 {
 		t.Fatalf("TargetKbps(h264, 432) = %d, %v; want 960, true", kbps, ok)
 	}
-	if v := Decide(cfg, media.Facts{Width: 576, Height: 432, Codec: "h264", BitrateKbps: 2000}); v.Code != "R_LOW_RES" {
+	if v := Decide(cfg, media.Facts{Width: 576, Height: 432, Codec: "h264", BitrateKbps: 2000}); v.Code != "R_SD_UNSERVED" {
 		t.Fatalf("Decide(576×432) = %s/%s, want the low-res skip", v.Decision, v.Code)
 	}
 }
