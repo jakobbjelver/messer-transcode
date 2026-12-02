@@ -50,7 +50,7 @@ func TestDecodeFaultsAreNotInheritedWhenTheOutputAddsOne(t *testing.T) {
 // TRANSCODE_CORRUPT_AUDIO_FILE at a source whose audio does not decode and whose
 // picture does, and the compared decode must pass while the strict one fails.
 //
-//	TRANSCODE_CORRUPT_AUDIO_FILE="/Volumes/Media/..." go test ./internal/transcode -run InheritsSource -v
+//	TRANSCODE_CORRUPT_AUDIO_FILE="/path/to/corrupt-audio.mkv" go test ./internal/transcode -run InheritsSource -v
 func TestVerifyDecodeInheritsSourceAudioFault(t *testing.T) {
 	path := os.Getenv("TRANSCODE_CORRUPT_AUDIO_FILE")
 	if path == "" {
