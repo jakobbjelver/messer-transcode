@@ -26,7 +26,7 @@ component that cannot touch the films cannot damage them.
 ## Run
 
 ```sh
-go build -o bin/messer-transcode ./cmd/messer-transcode
+make build                        # web/app first — the binary embeds app/dist
 ./bin/messer-transcode validate config.example.json
 ./bin/messer-transcode plan   --config config.json --db state.db
 ./bin/messer-transcode serve  --config config.json --db state.db
