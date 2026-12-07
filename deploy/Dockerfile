@@ -27,8 +27,12 @@ COPY --from=app /src/web/app/dist ./web/app/dist
 ARG VERSION=dev
 ARG COMMIT=none
 ARG BUILD_DATE=unknown
+# Cross-compile for the image's target architecture: the build stage runs natively on
+# $BUILDPLATFORM, so a multi-arch publish compiles twice at native speed instead of
+# emulating the Go toolchain under qemu.
+ARG TARGETARCH
 
-RUN CGO_ENABLED=0 GOOS=linux go build -trimpath \
+RUN CGO_ENABLED=0 GOOS=linux GOARCH=$TARGETARCH go build -trimpath \
     -ldflags "-s -w \
       -X github.com/jakobbjelver/messer-transcode/internal/version.Version=${VERSION} \
       -X github.com/jakobbjelver/messer-transcode/internal/version.Commit=${COMMIT} \
