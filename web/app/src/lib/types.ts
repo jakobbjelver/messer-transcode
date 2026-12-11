@@ -10,6 +10,9 @@ export type Dashboard = {
   total_files: number;
   total_bytes: number;
   reclaimed_bytes: number;
+  library_saved_bytes: number;
+  library_before_bytes: number;
+  saved_percent: number;
   done_bytes: number;
   projected_bytes: number;
   states: Record<string, number>;

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"math"
 	"strings"
 	"time"
 
@@ -12,14 +13,25 @@ import (
 
 // Dashboard is everything the overview page shows, in one round trip.
 type Dashboard struct {
-	TotalFiles     int            `json:"total_files"`
-	TotalBytes     int64          `json:"total_bytes"`
-	ReclaimedBytes int64          `json:"reclaimed_bytes"`
-	DoneBytes      int64          `json:"done_bytes"`
-	ProjectedBytes int64          `json:"projected_bytes"`
-	States         map[string]int `json:"states"`
-	Decisions      map[string]int `json:"decisions"`
-	Failures       int            `json:"failures"`
+	TotalFiles     int   `json:"total_files"`
+	TotalBytes     int64 `json:"total_bytes"`
+	ReclaimedBytes int64 `json:"reclaimed_bytes"`
+	// LibrarySavedBytes and LibraryBeforeBytes are about the library that is on
+	// disk now, not about history. ReclaimedBytes keeps counting a replacement
+	// after its file was deleted or re-downloaded — the replacement did happen
+	// — so it can only ever grow and says nothing about what the current files
+	// weigh. These two say exactly that: what the present library weighed
+	// before the pipeline replaced any of it, and what replacing it took off.
+	// A finished row that is no longer `done` is left out of the before-side
+	// on purpose: its path now holds a different copy, which was never encoded.
+	LibrarySavedBytes  int64          `json:"library_saved_bytes"`
+	LibraryBeforeBytes int64          `json:"library_before_bytes"`
+	SavedPercent       float64        `json:"saved_percent"`
+	DoneBytes          int64          `json:"done_bytes"`
+	ProjectedBytes     int64          `json:"projected_bytes"`
+	States             map[string]int `json:"states"`
+	Decisions          map[string]int `json:"decisions"`
+	Failures           int            `json:"failures"`
 }
 
 // Snapshot builds the dashboard figures. It is deliberately a handful of cheap
@@ -32,6 +44,9 @@ type Dashboard struct {
 // The ledger — ReclaimedBytes, DoneBytes — is what happened, so it counts every
 // row that finished, gone or not; a saving does not stop having happened because
 // the file was later deleted. States keeps `gone` visible so the page can say so.
+// The library pair — LibraryBeforeBytes, LibrarySavedBytes, SavedPercent — is
+// the one measure of now that history cannot give: how much lighter the files
+// still in the library are because of what was done to them.
 func (s *Store) Snapshot(ctx context.Context) (Dashboard, error) {
 	d := Dashboard{
 		States:    map[string]int{},
@@ -45,10 +60,21 @@ SELECT COALESCE(SUM(CASE WHEN state <> 'gone' THEN 1 ELSE 0 END),0),
                          THEN MAX(COALESCE(bytes_before,0) - COALESCE(bytes_after,0), 0)
                          ELSE 0 END),0),
        COALESCE(SUM(CASE WHEN finished_at IS NOT NULL THEN COALESCE(bytes_after,0) ELSE 0 END),0),
+       COALESCE(SUM(CASE WHEN state <> 'gone' AND state = 'done' THEN COALESCE(bytes_before,0)
+                         WHEN state <> 'gone' THEN size_bytes ELSE 0 END),0),
        COALESCE(SUM(CASE WHEN state='failed' THEN 1 ELSE 0 END),0)
-FROM files`).Scan(&d.TotalFiles, &d.TotalBytes, &d.ReclaimedBytes, &d.DoneBytes, &d.Failures)
+FROM files`).Scan(&d.TotalFiles, &d.TotalBytes, &d.ReclaimedBytes, &d.DoneBytes, &d.LibraryBeforeBytes, &d.Failures)
 	if err != nil {
 		return d, err
+	}
+
+	// The difference of two exact sums, rather than a third SUM(CASE …): the
+	// before-side already holds every present file, and subtracting keeps a
+	// file that grew (a remux that adds a track) counted as the negative it is
+	// instead of vanishing behind a MAX(…,0) clamp.
+	d.LibrarySavedBytes = d.LibraryBeforeBytes - d.TotalBytes
+	if d.LibraryBeforeBytes > 0 {
+		d.SavedPercent = math.Round(float64(d.LibrarySavedBytes)/float64(d.LibraryBeforeBytes)*10000) / 100
 	}
 
 	if err := s.countInto(ctx, `SELECT state, COUNT(*) FROM files GROUP BY 1`, d.States); err != nil {

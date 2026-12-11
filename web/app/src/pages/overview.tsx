@@ -73,11 +73,19 @@ export function OverviewPage() {
     <Page>
       <PageHeader
         eyebrow="the reclaim"
-        title={`${gb(dash.reclaimed_bytes)} GB back to disk`}
+        title={`${pct(dash.saved_percent, 1)} off the library`}
         description={
           <>
-            {done} {done === 1 ? "file" : "files"} rewritten · {bytes(dash.total_bytes)} in the library
-            {connected ? "" : " · live stream lost, figures are from the last fetch"}
+            <span className="block">
+              {gb(dash.library_saved_bytes)} GB back to disk across {done} {done === 1 ? "file" : "files"} ·{" "}
+              {bytes(dash.library_before_bytes)} before → {bytes(dash.total_bytes)} now
+            </span>
+            <span className="block">
+              {gb(dash.reclaimed_bytes)} GB all-time · every file ever finished, removed titles included
+            </span>
+            {connected ? null : (
+              <span className="block">live stream lost, figures are from the last fetch</span>
+            )}
           </>
         }
         actions={
