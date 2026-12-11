@@ -1,4 +1,4 @@
-import { ArrowRight, ClockCounterClockwise, FilmStrip } from "@phosphor-icons/react";
+import { ArrowRight, ClockCounterClockwise, FilmStrip, WarningCircle } from "@phosphor-icons/react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 
@@ -200,8 +200,29 @@ export function OverviewPage() {
         )}
       </Section>
 
-      <Section eyebrow="activity" aside={`last ${events.data?.events.length ?? 0}`}>
-        {events.data && events.data.events.length > 0 ? (
+      <Section
+        eyebrow="activity"
+        aside={events.error ? "the feed did not answer" : `last ${events.data?.events.length ?? 0}`}
+      >
+        {events.error ? (
+          // The feed failing is not an empty feed. Before this, a 500 from
+          // /api/v1/events rendered "No activity recorded yet" — the page said
+          // nothing happened while the log had been dead for days.
+          <EmptyState
+            icon={<WarningCircle weight="fill" />}
+            title="The activity feed did not answer"
+            description={
+              <>
+                {asApiError(events.error).code} · {asApiError(events.error).message}
+              </>
+            }
+            action={
+              <Button variant="outline" onClick={() => void events.refetch()}>
+                Try again
+              </Button>
+            }
+          />
+        ) : events.data && events.data.events.length > 0 ? (
           <Table>
             <TableHeader>
               <TableRow className="hover:bg-transparent">
