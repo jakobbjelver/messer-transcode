@@ -34,7 +34,7 @@ export function OverviewPage() {
   });
   const runs = useQuery({ queryKey: qk.runs(5), queryFn: () => api.runs(5) });
   const events = useQuery({ queryKey: qk.events(14), queryFn: () => api.events(14) });
-  const { pulse, connected } = usePulse();
+  const { pulse } = usePulse();
   const statusError = status.error ? asApiError(status.error) : null;
 
   const dash = pulse?.dashboard ?? status.data?.dashboard ?? null;
@@ -73,19 +73,16 @@ export function OverviewPage() {
     <Page>
       <PageHeader
         eyebrow="the reclaim"
-        title={`${pct(dash.saved_percent, 1)} off the library`}
+        title={`${gb(dash.library_saved_bytes)} GB back to disk`}
         description={
           <>
             <span className="block">
-              {gb(dash.library_saved_bytes)} GB back to disk across {done} {done === 1 ? "file" : "files"} ·{" "}
+              {pct(dash.saved_percent, 1)} off the library · {done} {done === 1 ? "file" : "files"} rewritten ·{" "}
               {bytes(dash.library_before_bytes)} before → {bytes(dash.total_bytes)} now
             </span>
             <span className="block">
               {gb(dash.reclaimed_bytes)} GB all-time · every file ever finished, removed titles included
             </span>
-            {connected ? null : (
-              <span className="block">live stream lost, figures are from the last fetch</span>
-            )}
           </>
         }
         actions={
