@@ -726,9 +726,9 @@ function Notice({
         <StatusBadge status={tone === "bad" ? "danger" : "success"}>{tone === "bad" ? "not saved" : "saved"}</StatusBadge>
         {children}
       </span>
-      <button type="button" className="m-meta cursor-pointer text-[var(--text-3)] hover:text-foreground" onClick={onDismiss}>
+      <Button variant="ghost" size="sm" onClick={onDismiss}>
         dismiss
-      </button>
+      </Button>
     </div>
   );
 }
