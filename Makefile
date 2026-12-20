@@ -47,7 +47,7 @@ lint: web
 fmt-check:
 	@out=$$(gofmt -l .); if [ -n "$$out" ]; then echo "gofmt needed:"; echo "$$out"; exit 1; fi
 
-check: fmt-check vet test
+check: fmt-check vet test web-test
 
 docker:
 	docker build -f deploy/Dockerfile -t $(IMAGE) .
