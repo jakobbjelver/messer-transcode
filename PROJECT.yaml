@@ -3,7 +3,7 @@
 # cross-checked by messer-projects/scripts/audit.py; keep them true.
 
 schema: 1
-standard: "1.3"
+standard: "1.4"
 name: messer-transcode
 display: Messer Transcode
 family: messer
