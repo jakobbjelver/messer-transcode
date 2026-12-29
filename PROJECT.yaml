@@ -45,3 +45,6 @@ exceptions:
   - id: react-router
     reason: React Router predates the TanStack Router default; the SPA has five routes and no planned routing change.
     expires: 2027-01-31
+  - id: host-worker
+    reason: "The transcode node runs as a host PM2 worker (pm2 transcode-node), not a container: it needs Apple VideoToolbox hardware encoding and the media library on the host, which a Linux container cannot reach (STANDARD §9.1 — a service that scans media is a host worker, not a container). The container role stays the API, planner and queue."
+    expires: 2027-03-24
